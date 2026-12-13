@@ -5,4 +5,4 @@
 //  GitHub Action (see README.md).
 // ─────────────────────────────────────────────────────────────
 
-const TEAM_NAME = "BallIsLove";
+const TEAM_NAME = "Ball Is Love";
