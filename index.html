@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Highlights hub</title>
+<meta name="robots" content="noindex, nofollow">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -17,7 +18,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 header{background:var(--ball);color:#160a02;position:relative;overflow:hidden}
 header .wrap{display:flex;align-items:center;gap:16px;padding-block:18px}
-header svg{position:absolute;right:-60px;top:-60px;width:260px;opacity:.18}
+header svg{position:absolute;right:-60px;top:-60px;width:260px;opacity:.18;pointer-events:none}
+header .wrap{position:relative}
 .brand{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:400 clamp(22px,6vw,30px)/1 Anton,Impact,sans-serif;letter-spacing:.5px}
 .crumbs{margin-left:auto;font-weight:700;display:flex;gap:8px;flex:none}
 .crumbs a{padding:11px 14px;border-radius:999px;background:#160a02;color:var(--ball)}
@@ -67,6 +69,14 @@ h2 small{font:600 15px Inter,sans-serif;color:var(--mute);margin-left:8px}
 .stats div{font:400 40px/1 Anton,Impact,sans-serif;color:var(--ball)}
 .stats small{display:block;font:600 14px Inter,sans-serif;color:var(--mute);margin-top:4px}
 .empty{color:var(--mute);padding:30px 0}
+.lock{max-width:420px;display:grid;gap:12px;padding-bottom:20px}
+.lock h1{margin-bottom:0}.lock .sub{margin:0}
+.lock label{font-weight:600}
+.remember{display:flex;align-items:center;gap:10px;font-weight:400!important;color:var(--mute);min-height:44px}
+.remember input{width:20px;height:20px;accent-color:var(--ball)}
+.btn{border:0;border-radius:12px;background:var(--ball);color:#160a02;font-weight:700;padding:14px;min-height:48px}
+.btn:disabled{opacity:.7}
+.err{color:#ff8a7a;margin:0;min-height:1.5em}
 .list{display:grid;gap:8px;padding:0;list-style:none}
 .list li{background:var(--panel);padding:12px 16px;border-radius:10px}
 .list small{color:var(--mute);display:block}
@@ -88,7 +98,7 @@ footer a{text-decoration:underline}
 </header>
 <div class="demo" id="demo" hidden><div class="wrap">Showing sample videos. Your own appear once the “Update videos” GitHub Action has run.</div></div>
 <main class="wrap" id="app"><p class="empty">Loading highlights…</p></main>
-<footer class="wrap">Videos are hosted on YouTube. · <a href="#check">Title check</a></footer>
+<footer class="wrap">Videos are hosted on YouTube. · <a href="#check">Title check</a><span id="locklink" hidden> · <a href="#" id="lock">Lock this device</a></span></footer>
 
 <script src="data.js"></script>
 <script>
@@ -158,7 +168,7 @@ const parseDesc = desc => {
   return out;
 };
 
-let games = {}, players = {}, skipped = [], demo = false;
+let games = {}, players = {}, skipped = [], demo = false, locked = false, ready = false;
 
 const getJSON = async url => {
   const r = await fetch(url, {cache: 'no-store'});
@@ -167,14 +177,66 @@ const getJSON = async url => {
   return d;
 };
 
-// videos.json is written by the "Update videos" GitHub Action. Until it
-// exists (e.g. previewing on your computer), sample-videos.json is shown.
+// videos.enc.json is the video list encrypted with the team passcode, written
+// by the "Update videos" GitHub Action. Until it exists (e.g. previewing on
+// your computer), sample-videos.json is shown instead.
+const PASS_KEY = 'bil-passcode';
+const store = {
+  get: () => { try { return localStorage.getItem(PASS_KEY); } catch { return null; } },
+  set: v => { try { localStorage.setItem(PASS_KEY, v); } catch {} },
+  clear: () => { try { localStorage.removeItem(PASS_KEY); } catch {} },
+};
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+
+// Same format as scripts/fetch-videos.mjs: AES-256-GCM, PBKDF2-SHA256 key.
+const decrypt = async (e, pass) => {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({name: 'PBKDF2', salt: unb64(e.salt), iterations: e.iter, hash: 'SHA-256'},
+    base, {name: 'AES-GCM', length: 256}, false, ['decrypt']);
+  const plain = await crypto.subtle.decrypt({name: 'AES-GCM', iv: unb64(e.iv)}, key, unb64(e.data));
+  return JSON.parse(new TextDecoder().decode(plain)).videos || [];
+};
+
+// Shows the passcode screen until the right passcode is entered.
+const askPasscode = e => new Promise(done => {
+  app.innerHTML = `
+    <form class="lock" id="lockform">
+      <h1>Team only</h1>
+      <p class="sub">Enter the team passcode to see the highlights.</p>
+      <label for="pass">Passcode</label>
+      <input class="search" id="pass" type="password" autocomplete="current-password" required>
+      <label class="remember"><input type="checkbox" id="remember" checked> Remember on this device</label>
+      <button class="btn" id="unlock" type="submit">Unlock</button>
+      <p class="err" id="err" role="alert"></p>
+    </form>`;
+  const form = document.getElementById('lockform'), input = document.getElementById('pass'),
+        btn = document.getElementById('unlock'), err = document.getElementById('err');
+  input.focus();
+  form.addEventListener('submit', async ev => {
+    ev.preventDefault();
+    btn.disabled = true; btn.textContent = 'Unlocking…'; err.textContent = '';
+    try {
+      const videos = await decrypt(e, input.value);
+      if (document.getElementById('remember').checked) store.set(input.value);
+      done(videos);
+    } catch {
+      err.textContent = 'That passcode didn’t work. Check it with whoever runs the site.';
+      btn.disabled = false; btn.textContent = 'Unlock'; input.select();
+    }
+  });
+});
+
 const fetchItems = async () => {
-  const r = await fetch('videos.json', {cache: 'no-store'});
-  if (r.ok) return (await r.json()).videos || [];
-  if (r.status !== 404) throw new Error(`Couldn't load videos.json (HTTP ${r.status}).`);
-  demo = true;
-  return (await getJSON('sample-videos.json')).videos;
+  const r = await fetch('videos.enc.json', {cache: 'no-store'});
+  if (r.status === 404) { demo = true; return (await getJSON('sample-videos.json')).videos; }
+  if (!r.ok) throw new Error(`Couldn't load the video list (HTTP ${r.status}).`);
+  const e = await r.json();
+  locked = true;
+  const saved = store.get();
+  if (saved) {
+    try { return await decrypt(e, saved); } catch { store.clear(); } // passcode changed: ask again
+  }
+  return askPasscode(e);
 };
 
 const player = name => {
@@ -345,6 +407,7 @@ const views = {
 };
 
 const route = () => {
+  if (!ready) return;
   const h = decodeURIComponent(location.hash.slice(1));
   if (h.startsWith('p-')) views.player(h.slice(2));
   else if (h.startsWith('g-')) views.game(h.slice(2));
@@ -379,9 +442,18 @@ document.getElementById('brand').innerHTML = esc(TEAM_NAME) + '<span class="wide
 document.title = TEAM_NAME + ' highlights';
 window.addEventListener('hashchange', route);
 
+document.getElementById('lock').addEventListener('click', e => {
+  e.preventDefault();
+  store.clear();
+  location.hash = '';
+  location.reload();
+});
+
 fetchItems().then(items => {
   build(items);
+  ready = true;
   document.getElementById('demo').hidden = !demo;
+  document.getElementById('locklink').hidden = !locked;
   route();
 }).catch(err => {
   app.innerHTML = `<h1>Can’t load highlights</h1><p class="sub">${esc(err.message)}</p>

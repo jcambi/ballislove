@@ -34,19 +34,21 @@ Videos must be **Unlisted** and in the highlights playlist. Full details in
 
 1. Videos go in one unlisted YouTube playlist, titled in a set format.
 2. A GitHub Action ("Update videos") runs every 5 minutes on weekends, once a
-   day on weekdays, or when you click
-   **Run workflow**. It reads the playlist using two hidden repository
-   secrets (the YouTube API key and the playlist ID), writes the list to
-   `videos.json`, and publishes the site.
-3. The site reads `videos.json`. The key and playlist ID are never in the
-   site or the repository files.
+   day on weekdays, or when you click **Run workflow**. It reads the playlist
+   using hidden repository secrets (the YouTube API key and the playlist ID),
+   **encrypts** the list with the team passcode (a third secret), saves it as
+   `videos.enc.json`, and publishes the site.
+3. The site asks for the team passcode and decrypts the list in the browser.
+   Without the passcode, the site and the public repository only hold
+   scrambled data: no video IDs, titles or names. The key, playlist ID and
+   passcode are never in the site or the repository files.
 
 | File | What it is |
 |---|---|
 | `index.html` | The site |
 | `data.js` | Team name |
-| `videos.json` | The video list, written by the Action (don't edit) |
-| `sample-videos.json` | Sample videos, shown only before `videos.json` exists |
+| `videos.enc.json` | The encrypted video list, written by the Action (don't edit) |
+| `sample-videos.json` | Sample videos, shown only before `videos.enc.json` exists |
 | `scripts/fetch-videos.mjs` | Reads the playlist (used by the Action) |
 | `.github/workflows/update-videos.yml` | The Action: timer, manual run, publish |
 | `UPLOADING.md` | Instructions for whoever uploads videos |
@@ -125,9 +127,12 @@ starting with `PL`.
 1. Create a repository on github.com (it must be **public** for free GitHub
    Pages; the secrets stay hidden either way) and upload everything in this
    folder, including the `.github` and `scripts` folders.
-2. **Settings → Secrets and variables → Actions → New repository secret**, twice:
+2. **Settings → Secrets and variables → Actions → New repository secret**, three times:
    - `YOUTUBE_API_KEY`: the key from step 2
    - `PLAYLIST_ID`: the playlist link or ID from step 1
+   - `SITE_PASSCODE`: the team passcode. Use a phrase of a few words
+     (e.g. `four random easy words`), not a short code: the encrypted list
+     is public, so a short passcode could be guessed by trying many.
 3. **Settings → Pages → Build and deployment → Source: GitHub Actions**.
 4. **Actions** tab → **Update videos** → **Run workflow**.
 
@@ -141,12 +146,22 @@ After about a minute the site is live at `https://<your-username>.github.io/<rep
   right away:
   **Actions → Update videos → Run workflow** (about 1–2 minutes).
 - **If the timer stops:** GitHub pauses scheduled Actions after 60 days with no
-  repository activity, and emails you first. The Action saves `videos.json`
+  repository activity, and emails you first. The Action saves `videos.enc.json`
   whenever the playlist changes, which should count as activity. If it does
   pause, open the Actions tab and click **Enable workflow**.
 - **If a run fails** (red ✗ in the Actions tab), open it and read the
   "Fetch playlist from YouTube" step: it says whether the key or playlist is
   wrong. The site keeps showing the last good list meanwhile.
+
+## The team passcode
+
+- Teammates enter it once per device; "Remember on this device" keeps them
+  unlocked. **Lock this device** (site footer) forgets it.
+- **To change it** (e.g. to lock someone out): update the `SITE_PASSCODE`
+  secret, then **Run workflow**. Everyone is asked for the new passcode on
+  their next visit.
+- Anyone who has the passcode can share it, and anyone who can watch a video
+  can copy its link: unlisted videos play for anyone with the link.
 
 ## Previewing on your computer
 
@@ -157,4 +172,4 @@ python3 -m http.server 8765
 ```
 
 then open <http://localhost:8765>. It shows the sample videos unless a
-`videos.json` is present.
+`videos.enc.json` is present.
