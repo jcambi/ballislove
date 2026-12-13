@@ -1,0 +1,130 @@
+# Ball Is Love — highlights hub
+
+A free site on GitHub Pages. Every player gets a page with all their YouTube
+highlights, sorted by game.
+
+How it works:
+
+1. Videos go in one unlisted YouTube playlist, titled in a set format.
+2. A GitHub Action ("Update videos") runs every 15 minutes, or when you click
+   **Run workflow**. It reads the playlist using two hidden repository
+   secrets (the YouTube API key and the playlist ID), writes the list to
+   `videos.json`, and publishes the site.
+3. The site reads `videos.json`. The key and playlist ID are never in the
+   site or the repository files.
+
+| File | What it is |
+|---|---|
+| `index.html` | The site |
+| `data.js` | Team name |
+| `videos.json` | The video list, written by the Action (don't edit) |
+| `sample-videos.json` | Sample videos, shown only before `videos.json` exists |
+| `scripts/fetch-videos.mjs` | Reads the playlist (used by the Action) |
+| `.github/workflows/update-videos.yml` | The Action: timer, manual run, publish |
+| `UPLOADING.md` | Instructions for whoever uploads videos |
+
+---
+
+## Day to day: uploading a video
+
+1. Upload to YouTube as **Unlisted**.
+2. Give it a title in this format:
+
+   | Kind of video | Title |
+   |---|---|
+   | One player's highlight | `2026-12-12 - Player - Game 1 - Jojo` |
+   | Whole-game highlights | `2026-12-12 - All - Game 1` |
+
+   - Dates are year-month-day: `2026-12-12` (the day the game was played).
+   - Separate the parts with a dash that has spaces around it (` - `).
+   - Name capitals don't matter (`LJ` = `lj`), but spell each name the same
+     way every time.
+   - On an "All" video, anything after the game number is ignored, so
+     `2026-12-12 - All - Game 1 - with stats` is fine.
+3. Add it to the team's highlights playlist (you can pick the playlist on the
+   upload screen).
+
+The site shows it the next time someone opens it.
+
+### "All" videos: list the players in the description
+
+```
+players:
+
+* Jojo
+* LJ
+```
+
+Every listed player gets the video on their page. `- Jojo` bullets or
+`players: Jojo, LJ` on one line also work. Players with their own clip from
+that game get it too, even if they aren't listed.
+
+Optional: lines with a time first send that player to their moment, and show
+as jump buttons on the game page. Anything after ` - ` is a note.
+
+```
+0:45 Jojo - corner three
+1:20 LJ
+```
+
+### Title check
+
+The footer link **Title check** (`…/#check`) lists playlist videos the site
+couldn't read, and names spelled more than one way. Rename on YouTube to fix.
+
+---
+
+## One-time setup
+
+### 1. The playlist
+
+In YouTube Studio → Playlists → **New playlist**, set visibility to
+**Unlisted** (not Private: the API can't read private playlists). Copy its
+link from **Share**. The ID is the part after `list=`, usually 34 characters
+starting with `PL`.
+
+### 2. A YouTube API key (free)
+
+1. Go to <https://console.cloud.google.com/> and create a project (e.g. "ballislove").
+2. **APIs & Services → Library**, search **YouTube Data API v3**, click **Enable**.
+3. **APIs & Services → Credentials → Create credentials → API key**.
+4. Click the new key, set **API restrictions → Restrict key → YouTube Data
+   API v3**, and save. Leave application restrictions at **None**: the key is
+   used by GitHub's servers, not by a browser.
+
+### 3. The GitHub repository
+
+1. Create a repository on github.com (it must be **public** for free GitHub
+   Pages; the secrets stay hidden either way) and upload everything in this
+   folder, including the `.github` and `scripts` folders.
+2. **Settings → Secrets and variables → Actions → New repository secret**, twice:
+   - `YOUTUBE_API_KEY`: the key from step 2
+   - `PLAYLIST_ID`: the playlist link or ID from step 1
+3. **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+4. **Actions** tab → **Update videos** → **Run workflow**.
+
+After about a minute the site is live at `https://<your-username>.github.io/<repo>/`
+(the run's page shows the link).
+
+## Updating the site
+
+- **New videos** appear within about 15 minutes. To show them right away:
+  **Actions → Update videos → Run workflow** (about 1–2 minutes).
+- **If the timer stops:** GitHub pauses scheduled Actions after 60 days with no
+  repository activity, and emails you first. The Action saves `videos.json`
+  whenever the playlist changes, which should count as activity. If it does
+  pause, open the Actions tab and click **Enable workflow**.
+- **If a run fails** (red ✗ in the Actions tab), open it and read the
+  "Fetch playlist from YouTube" step: it says whether the key or playlist is
+  wrong. The site keeps showing the last good list meanwhile.
+
+## Previewing on your computer
+
+From this folder:
+
+```bash
+python3 -m http.server 8765
+```
+
+then open <http://localhost:8765>. It shows the sample videos unless a
+`videos.json` is present.

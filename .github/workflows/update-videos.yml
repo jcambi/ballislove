@@ -1,0 +1,74 @@
+name: Update videos
+
+# Runs every 15 minutes, whenever site files change on main, and on demand:
+# Actions tab → "Update videos" → Run workflow.
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write   # save videos.json back to the repo when it changes
+  pages: write      # publish the site
+  id-token: write   # required by deploy-pages
+
+concurrency:
+  group: update-videos
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Fetch playlist from YouTube
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+          PLAYLIST_ID: ${{ secrets.PLAYLIST_ID }}
+        run: node scripts/fetch-videos.mjs videos.json
+
+      - name: Check for changes
+        id: changed
+        run: |
+          git add -N videos.json
+          if git diff --quiet -- videos.json; then echo "videos=false" >> "$GITHUB_OUTPUT"; else echo "videos=true" >> "$GITHUB_OUTPUT"; fi
+
+      # Saving the list keeps a history of the playlist, and the commit should
+      # count as repository activity, so GitHub is less likely to pause the timer.
+      - name: Save videos.json
+        if: steps.changed.outputs.videos == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add videos.json
+          git commit -m "Update videos.json"
+          git pull --rebase && git push
+
+      # Publish only when something changed, or when run by hand / by a push.
+      - name: Collect site files
+        if: steps.changed.outputs.videos == 'true' || github.event_name != 'schedule'
+        run: |
+          mkdir -p _site
+          cp index.html data.js videos.json _site/
+
+      - if: steps.changed.outputs.videos == 'true' || github.event_name != 'schedule'
+        uses: actions/configure-pages@v5
+
+      - if: steps.changed.outputs.videos == 'true' || github.event_name != 'schedule'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deploy
+        if: steps.changed.outputs.videos == 'true' || github.event_name != 'schedule'
+        uses: actions/deploy-pages@v4
