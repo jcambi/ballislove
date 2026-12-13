@@ -154,6 +154,36 @@ After about a minute the site is live at `https://<your-username>.github.io/<rep
   "Fetch playlist from YouTube" step: it says whether the key or playlist is
   wrong. The site keeps showing the last good list meanwhile.
 
+## Backup timer (cron-job.org)
+
+GitHub's own 5-minute schedule can be slow to start and can skip runs, so an
+outside timer also starts the workflow every 5 minutes. Those runs pass
+`timer=true`, so they only republish the site when the videos changed.
+
+1. **A GitHub token that can only start this workflow.** At
+   <https://github.com/settings/personal-access-tokens/new>:
+   - Name: `ballislove-timer`, Expiration: 1 year (set a reminder to renew)
+   - Repository access: **Only select repositories** → `ballislove`
+   - Permissions → Repository permissions → **Actions: Read and write**
+     (nothing else)
+   - Generate, and copy the token (starts with `github_pat_`).
+2. **A cron job** at <https://cron-job.org> (free account) → Create cronjob:
+   - URL: `https://api.github.com/repos/jcambi/ballislove/actions/workflows/update-videos.yml/dispatches`
+   - Execution schedule: every 5 minutes
+   - Advanced → Request method: **POST**
+   - Advanced → Headers:
+     - `Accept`: `application/vnd.github+json`
+     - `Authorization`: `Bearer <the token>`
+     - `X-GitHub-Api-Version`: `2022-11-28`
+     - `Content-Type`: `application/json`
+   - Advanced → Request body: `{"ref":"main","inputs":{"timer":"true"}}`
+   - Save, then **Test run**: it should answer **204**, and a new run
+     appears in the repository's Actions tab.
+
+If the token expires or is revoked, cron-job.org shows errors (401) and the
+site simply stops auto-updating until a new token is pasted in. Revoke it
+any time at <https://github.com/settings/personal-access-tokens>.
+
 ## The team passcode
 
 - Teammates enter it once per device; "Remember on this device" keeps them
