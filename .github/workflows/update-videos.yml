@@ -5,10 +5,17 @@ name: Update videos
 #    minutes late, or be skipped, when GitHub is busy)
 #  - whenever site files change on main
 #  - on demand: Actions tab → "Update videos" → Run workflow
+#  - from an outside timer (cron-job.org) as a backup for GitHub's own
+#    schedule, which can be slow or skip runs; it sends timer=true
 on:
   schedule:
     - cron: "*/5 * * * *"
   workflow_dispatch:
+    inputs:
+      timer:
+        description: "Started by the outside timer (only publish if videos changed)"
+        type: boolean
+        default: false
   push:
     branches: [main]
 
@@ -53,21 +60,22 @@ jobs:
           git commit -m "Update videos.enc.json"
           git pull --rebase && git push
 
-      # Publish only when something changed, or when run by hand / by a push.
+      # Publish only when something changed, or when run by hand / by a push
+      # (not on GitHub's schedule or the outside timer).
       - name: Collect site files
-        if: steps.changed.outputs.videos == 'true' || github.event_name != 'schedule'
+        if: steps.changed.outputs.videos == 'true' || (github.event_name != 'schedule' && inputs.timer != true)
         run: |
           mkdir -p _site
           cp index.html data.js videos.enc.json _site/
 
-      - if: steps.changed.outputs.videos == 'true' || github.event_name != 'schedule'
+      - if: steps.changed.outputs.videos == 'true' || (github.event_name != 'schedule' && inputs.timer != true)
         uses: actions/configure-pages@v5
 
-      - if: steps.changed.outputs.videos == 'true' || github.event_name != 'schedule'
+      - if: steps.changed.outputs.videos == 'true' || (github.event_name != 'schedule' && inputs.timer != true)
         uses: actions/upload-pages-artifact@v3
         with:
           path: _site
 
       - id: deploy
-        if: steps.changed.outputs.videos == 'true' || github.event_name != 'schedule'
+        if: steps.changed.outputs.videos == 'true' || (github.event_name != 'schedule' && inputs.timer != true)
         uses: actions/deploy-pages@v4
