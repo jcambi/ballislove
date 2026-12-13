@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Highlights hub</title>
+<title>BallIsLove</title>
 <meta name="robots" content="noindex, nofollow">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
@@ -86,7 +86,7 @@ code{background:#2b2b2b;padding:1px 6px;border-radius:6px;overflow-wrap:anywhere
 footer{color:var(--mute);font-size:14px;padding:50px 0 30px}
 footer a{text-decoration:underline}
 @media(max-width:700px){.clip.full{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:600px){.wide{display:none}.game{grid-template-columns:minmax(0,1fr) auto}.game time{grid-column:1/-1}.clips{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.brand .wide{display:block;font-size:.6em;letter-spacing:.3px;margin-top:3px}.game{grid-template-columns:minmax(0,1fr) auto}.game time{grid-column:1/-1}.clips{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -448,7 +448,7 @@ app.addEventListener('click', e => {
 });
 
 document.getElementById('brand').innerHTML = esc(TEAM_NAME) + '<span class="wide"> highlights</span>';
-document.title = TEAM_NAME + ' highlights';
+document.title = TEAM_NAME;
 window.addEventListener('hashchange', route);
 
 document.getElementById('lock').addEventListener('click', e => {
