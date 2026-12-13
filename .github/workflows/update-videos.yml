@@ -1,10 +1,18 @@
 name: Update videos
 
-# Runs every 5 minutes (GitHub's minimum; runs may start a few minutes late), whenever site files change on main, and on demand:
-# Actions tab → "Update videos" → Run workflow.
+# When it runs (GitHub schedules are in UTC; US Eastern is UTC-5, UTC-4 in summer):
+#  - every 5 minutes over the weekend, when games are played and uploaded:
+#    Sat 00:00 UTC → Mon 05:00 UTC  =  about Fri 7 pm → Sun midnight Eastern
+#  - once a day the rest of the week (12:00 UTC = 7 am Eastern), to catch late
+#    uploads and title fixes
+#  - whenever site files change on main
+#  - on demand: Actions tab → "Update videos" → Run workflow
+# Scheduled runs can start a few minutes late when GitHub is busy.
 on:
   schedule:
-    - cron: "*/5 * * * *"
+    - cron: "*/5 * * * 6,0"
+    - cron: "*/5 0-4 * * 1"
+    - cron: "0 12 * * 1-5"
   workflow_dispatch:
   push:
     branches: [main]
