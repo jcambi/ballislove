@@ -33,8 +33,8 @@ Videos must be **Unlisted** and in the highlights playlist. Full details in
 ## How it works
 
 1. Videos go in one unlisted YouTube playlist, titled in a set format.
-2. A GitHub Action ("Update videos") runs every 5 minutes on weekends, once a
-   day on weekdays, or when you click **Run workflow**. It reads the playlist
+2. A GitHub Action ("Update videos") runs every 5 minutes, or when you
+   click **Run workflow**. It reads the playlist
    using hidden repository secrets (the YouTube API key and the playlist ID),
    **encrypts** the list with the team passcode (a third secret), saves it as
    `videos.enc.json`, and publishes the site.
@@ -141,8 +141,7 @@ After about a minute the site is live at `https://<your-username>.github.io/<rep
 
 ## Updating the site
 
-- **New videos** appear within about 5–10 minutes on weekends (Fri 7 pm to
-  Sun midnight, Eastern), or by 7 am the next day on weekdays. To show them
+- **New videos** appear within about 5–10 minutes. To show them
   right away:
   **Actions → Update videos → Run workflow** (about 1–2 minutes).
 - **If the timer stops:** GitHub pauses scheduled Actions after 60 days with no
