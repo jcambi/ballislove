@@ -22,7 +22,9 @@ header svg{position:absolute;right:-60px;top:-60px;width:260px;opacity:.18;point
 header .wrap{position:relative}
 .brand{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:400 clamp(22px,6vw,30px)/1 Anton,Impact,sans-serif;letter-spacing:.5px}
 .crumbs{margin-left:auto;font-weight:700;display:flex;gap:8px;flex:none}
-.crumbs a{padding:11px 14px;border-radius:999px;background:#160a02;color:var(--ball)}
+.crumbs a{padding:11px 14px;border-radius:999px;background:#160a02;color:var(--ball);border:2px solid #160a02;transition:background .15s,color .15s}
+.crumbs a:hover{background:#2a1405}
+.crumbs a[aria-current=page]{background:var(--ink);color:#160a02}
 .demo{background:#2a1a0e;color:var(--wood);font-size:14px;padding:10px 0}
 
 h1{font:400 clamp(36px,7vw,64px)/1.02 Anton,Impact,sans-serif;margin:36px 0 6px}
@@ -93,7 +95,7 @@ footer a{text-decoration:underline}
   <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" fill="none" stroke="#160a02" stroke-width="4"/><path d="M4 50h92M50 4v92M18 18c18 18 18 46 0 64M82 18c-18 18-18 46 0 64" fill="none" stroke="#160a02" stroke-width="4"/></svg>
   <div class="wrap">
     <a class="brand" href="#" id="brand">Highlights</a>
-    <nav class="crumbs"><a href="#">Players</a><a href="#games">Games</a></nav>
+    <nav class="crumbs"><a href="#" id="nav-players">Players</a><a href="#games" id="nav-games">Games</a></nav>
   </div>
 </header>
 <div class="demo" id="demo" hidden><div class="wrap">Showing sample videos. Your own appear once the “Update videos” GitHub Action has run.</div></div>
@@ -414,6 +416,13 @@ const route = () => {
   else if (h === 'games') views.games();
   else if (h === 'check') views.check();
   else views.home();
+  // Highlight the section you're in: player pages count as Players,
+  // game pages as Games, Title check as neither.
+  const section = h.startsWith('g-') || h === 'games' ? 'games' : h === 'check' ? '' : 'players';
+  for (const [id, name] of [['nav-players', 'players'], ['nav-games', 'games']]) {
+    const a = document.getElementById(id);
+    if (name === section) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  }
   window.scrollTo(0, 0);
 };
 
