@@ -30,6 +30,10 @@ header .wrap{position:relative}
 h1{font:400 clamp(36px,7vw,64px)/1.02 Anton,Impact,sans-serif;margin:36px 0 6px}
 h2{font:400 26px/1.1 Anton,Impact,sans-serif;margin:44px 0 14px}
 h2 a:hover{color:var(--ball)}
+h3{font:700 17px Inter,sans-serif;margin:22px 0 10px;color:var(--wood)}
+h3 a:hover{color:var(--ball)}
+.dayline{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 12px;color:var(--mute);font-size:14px}
+.dayline .chips{margin:0}
 h2 small{font:600 15px Inter,sans-serif;color:var(--mute);margin-left:8px}
 .sub{color:var(--mute);margin:0 0 20px}
 
@@ -44,7 +48,7 @@ h2 small{font:600 15px Inter,sans-serif;color:var(--mute);margin-left:8px}
 .player .info span{color:var(--mute);font-size:14px}
 
 .games{display:grid;gap:10px}
-.game{display:grid;grid-template-columns:110px minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 18px;border-radius:12px;background:var(--panel)}
+.game{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;padding:14px 18px;border-radius:12px;background:var(--panel)}
 .game:hover{outline:2px solid var(--ball)}
 .game time{color:var(--wood);font-weight:700}
 .game em{font-style:normal;color:var(--mute);font-size:14px}
@@ -148,9 +152,11 @@ const parseTitle = title => {
   const date = normDate(parts[0] || ''), kind = (parts[1] || '').toLowerCase(), g = (parts[2] || '').match(GAME);
   if (!date) return {why: `starts with "${parts[0] || ''}", not a date like 2026-12-12`};
   if (kind !== 'player' && kind !== 'all') return {why: `second part is "${parts[1] || ''}"; use "Player" or "All"`};
-  if (!g) return {why: `third part is "${parts[2] || ''}"; use "Game 1", "Game 2"…`};
+  const day = /^day$/i.test(parts[2] || '');
+  if (!g && !day) return {why: `third part is "${parts[2] || ''}"; use "Game 1", "Game 2"… or "Day"`};
+  if (day && kind === 'all') return {why: '"All - Day" isn\u2019t supported yet; use "Player - Day - Name"'};
   if (kind === 'player' && !parts[3]) return {why: 'missing the player name at the end'};
-  return {date, num: +g[1], all: kind === 'all', name: parts[3]};
+  return {date, num: g ? +g[1] : null, day, all: kind === 'all', name: parts[3]};
 };
 
 // Names in an "All" description → [{name, t (seconds or null), note}]
@@ -172,7 +178,7 @@ const parseDesc = desc => {
   return out;
 };
 
-let games = {}, players = {}, skipped = [], demo = false, locked = false, ready = false;
+let games = {}, days = {}, players = {}, skipped = [], demo = false, locked = false, ready = false;
 
 const getJSON = async url => {
   const r = await fetch(url, {cache: 'no-store'});
@@ -244,7 +250,7 @@ const fetchItems = async () => {
 };
 
 const player = name => {
-  const p = players[slug(name)] ??= {key: slug(name), spellings: {}, clips: [], moments: []};
+  const p = players[slug(name)] ??= {key: slug(name), spellings: {}, clips: [], moments: [], dayReels: []};
   p.spellings[name] = (p.spellings[name] || 0) + 1;
   return p;
 };
@@ -256,6 +262,12 @@ const build = items => {
     if (!id) continue;
     const t = parseTitle(title);
     if (t.why) { skipped.push({title, why: t.why}); continue; }
+    if (t.day) {   // a player's reel covering every game that day
+      const v = {id, date: t.date, title, day: true, p: player(t.name)};
+      v.p.dayReels.push(v);
+      (days[t.date] ??= {date: t.date, reels: []}).reels.push(v);
+      continue;
+    }
     const gid = `${t.date}-g${t.num}`;
     const g = games[gid] ??= {id: gid, date: t.date, num: t.num, clips: [], reels: []};
     const v = {id, gid, g, title};
@@ -302,6 +314,11 @@ const momentCard = v => `
     <div class="meta"><div><b>${v.start ? 'Game highlights from ' + fmtTime(v.start) : 'Game highlights'}</b>${v.note ? `<br><span>${esc(v.note)}</span>` : ''}</div>${ytLink(v.id, v.start)}</div>
   </article>`;
 
+const dayCard = v => `
+  <article class="clip full">${thumb(v.id, 0, 'Day reel', 'Day reel')}
+    <div class="meta"><b>Day reel</b><span>Every game on ${fmtDate(v.date)}</span>${ytLink(v.id)}</div>
+  </article>`;
+
 const reelCard = v => {
   const timed = v.names.filter(n => n.t !== null).sort((a, b) => a.t - b.t);
   const seen = new Set(timed.map(n => n.p));
@@ -331,9 +348,14 @@ const views = {
     const draw = q => {
       const list = roster.filter(p => p.name.toLowerCase().includes(q.toLowerCase()));
       document.getElementById('roster').innerHTML = list.length ? list.map(p => {
-        const n = p.clips.length + new Set(p.moments.map(x => x.src)).size;
-        // Latest video: newest game first, the player's own clip over a game reel.
-        const latest = [...p.clips].sort(byGameDesc)[0] || [...p.moments].sort(byGameDesc)[0];
+        const n = p.dayReels.length + p.clips.length + new Set(p.moments.map(x => x.src)).size;
+        // Latest video: newest day first; on that day a day reel, then the
+        // player's own clip, then a game reel; later games first.
+        const latest = [
+          ...p.dayReels.map(v => ({v, date: v.date, rank: 0, num: 0})),
+          ...p.clips.map(v => ({v, date: v.g.date, rank: 1, num: v.g.num})),
+          ...p.moments.map(v => ({v, date: v.g.date, rank: 2, num: v.g.num})),
+        ].sort((a, b) => b.date.localeCompare(a.date) || a.rank - b.rank || b.num - a.num)[0]?.v;
         return `<a class="player" href="#p-${p.key}">
           <span class="pic">${latest ? `<img src="https://i.ytimg.com/vi/${esc(latest.id)}/mqdefault.jpg" alt="" loading="lazy">` : ''}</span>
           <span class="info"><b>${esc(p.name)}</b><span>${plural(n, 'highlight')}</span></span>
@@ -348,36 +370,51 @@ const views = {
   player(key) {
     const p = players[key];
     if (!p) return views.missing();
-    const byGame = {};
-    for (const v of [...p.clips, ...p.moments]) (byGame[v.gid] ??= {g: v.g, clips: [], moments: []})[v.p ? 'clips' : 'moments'].push(v);
-    const groups = Object.values(byGame).sort(byGameDesc);
-    const fullCount = new Set(p.moments.map(m => m.src)).size;
+    const byDay = {};
+    const day = d => byDay[d] ??= {date: d, reels: [], games: {}};
+    for (const v of p.dayReels) day(v.date).reels.push(v);
+    for (const v of [...p.clips, ...p.moments])
+      (day(v.g.date).games[v.gid] ??= {g: v.g, clips: [], moments: []})[v.p ? 'clips' : 'moments'].push(v);
+    const list = Object.values(byDay).sort((a, b) => b.date.localeCompare(a.date));
+    const gameCount = new Set([...p.clips, ...p.moments].map(v => v.gid)).size;
+    const reelCount = new Set(p.moments.map(m => m.src)).size;
     app.innerHTML = `
       <h1>${esc(p.name)}</h1>
       <div class="stats">
+        ${p.dayReels.length ? `<div>${p.dayReels.length}<small>day reels</small></div>` : ''}
         <div>${p.clips.length}<small>highlight clips</small></div>
-        <div>${fullCount}<small>game reels</small></div>
-        <div>${groups.length}<small>games</small></div>
+        <div>${reelCount}<small>game reels</small></div>
+        <div>${gameCount}<small>games</small></div>
       </div>
-      ${groups.map(x => `
-        <h2><a href="#g-${x.g.id}">${fmtDate(x.g.date)} · ${gameLabel(x.g)}</a></h2>
-        <div class="clips">
-          ${x.clips.map(v => clipCard(v, 'Highlight')).join('')}
-          ${x.moments.sort((a, b) => a.start - b.start).map(v => momentCard(v)).join('')}
-        </div>`).join('')}`;
+      ${list.map(d => `
+        <h2>${fmtDate(d.date)}</h2>
+        ${d.reels.length ? `<div class="clips">${d.reels.map(dayCard).join('')}</div>` : ''}
+        ${Object.values(d.games).sort((a, b) => a.g.num - b.g.num).map(x => `
+          <h3><a href="#g-${x.g.id}">${gameLabel(x.g)}</a></h3>
+          <div class="clips">
+            ${x.clips.map(v => clipCard(v, 'Highlight')).join('')}
+            ${x.moments.sort((a, b) => a.start - b.start).map(v => momentCard(v)).join('')}
+          </div>`).join('')}`).join('')}`;
   },
 
   games() {
-    const list = Object.values(games).sort((a, b) => b.date.localeCompare(a.date) || b.num - a.num);
+    const dates = [...new Set([...Object.values(games).map(g => g.date), ...Object.keys(days)])].sort().reverse();
     app.innerHTML = `
       <h1>Games</h1>
       <p class="sub">Every game, newest first.</p>
-      <div class="games">${list.map(g => `
-        <a class="game" href="#g-${g.id}">
-          <time>${fmtDate(g.date)}</time>
-          <div><b>${gameLabel(g)}</b><br><em>${plural(g.clips.length, 'highlight')}</em></div>
-          <em>${g.reels.length ? 'Game highlights' : ''}</em>
-        </a>`).join('') || '<p class="empty">No games yet.</p>'}</div>`;
+      ${dates.map(d => {
+        const list = Object.values(games).filter(g => g.date === d).sort((a, b) => a.num - b.num);
+        const reels = days[d]?.reels || [];
+        return `
+        <h2>${fmtDate(d)}</h2>
+        ${reels.length ? `<div class="dayline"><span>Day reels:</span><div class="chips">${reels.map(v =>
+          `<a class="chip" href="#p-${v.p.key}">${esc(v.p.name)}</a>`).join('')}</div></div>` : ''}
+        <div class="games">${list.map(g => `
+          <a class="game" href="#g-${g.id}">
+            <div><b>${gameLabel(g)}</b><br><em>${plural(g.clips.length, 'highlight')}</em></div>
+            <em>${g.reels.length ? 'Game highlights' : ''}</em>
+          </a>`).join('')}</div>`;
+      }).join('') || '<p class="empty">No games yet.</p>'}`;
   },
 
   game(id) {
@@ -387,6 +424,8 @@ const views = {
     app.innerHTML = `
       <h1>${gameLabel(g)}</h1>
       <p class="sub">${fmtDate(g.date)}</p>
+      ${days[g.date]?.reels.length ? `<div class="dayline"><span>Day reels from this day:</span><div class="chips">${days[g.date].reels.map(v =>
+        `<a class="chip" href="#p-${v.p.key}">${esc(v.p.name)}</a>`).join('')}</div></div>` : ''}
       ${g.reels.length ? `<div class="clips">${g.reels.map(reelCard).join('')}</div>` : ''}
       ${clips.length ? `<h2>Player highlights</h2><div class="clips">${clips.map(v =>
         clipCard(v, `<a href="#p-${v.p.key}">${esc(v.p.name)}</a>`)).join('')}</div>` : ''}`;
@@ -397,7 +436,7 @@ const views = {
     app.innerHTML = `
       <h1>Title check</h1>
       <p class="sub">Videos in the playlist the site couldn't place. Rename them on YouTube to show them.<br>
-        Format: <code>2026-12-12 - Player - Game 1 - Jojo</code> or <code>2026-12-12 - All - Game 1</code></p>
+        Format: <code>2026-12-12 - Player - Game 1 - Jojo</code>, <code>2026-12-12 - Player - Day - Jojo</code> or <code>2026-12-12 - All - Game 1</code></p>
       ${skipped.length ? `<ul class="list">${skipped.map(s => `<li>${esc(s.title)}<small>${esc(s.why)}</small></li>`).join('')}</ul>`
         : '<p class="empty">Every video title is readable.</p>'}
       <h2>Names spelled more than one way</h2>

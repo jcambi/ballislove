@@ -10,8 +10,9 @@ highlights, sorted by game.
 ## Video title format
 
 ```
-Player clip:  2026-12-12 - Player - Game 1 - Jojo
-Whole game:   2026-12-12 - All - Game 1
+Player clip:      2026-12-12 - Player - Game 1 - Jojo
+Player day reel:  2026-12-12 - Player - Day - Jojo
+Whole game:       2026-12-12 - All - Game 1
 ```
 
 - Date = the day the game was played (year-month-day).
@@ -63,6 +64,7 @@ Videos must be **Unlisted** and in the highlights playlist. Full details in
    | Kind of video | Title |
    |---|---|
    | One player's highlight | `2026-12-12 - Player - Game 1 - Jojo` |
+   | One player, every game that day | `2026-12-12 - Player - Day - Jojo` |
    | Whole-game highlights | `2026-12-12 - All - Game 1` |
 
    - Dates are year-month-day: `2026-12-12` (the day the game was played).

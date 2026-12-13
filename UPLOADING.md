@@ -14,6 +14,7 @@
    | Video | Title |
    |---|---|
    | One player's highlights | `2026-12-12 - Player - Game 1 - Jojo` |
+   | One player, every game that day | `2026-12-12 - Player - Day - Jojo` |
    | Highlights of the whole game | `2026-12-12 - All - Game 1` |
 
    - Date is year-month-day (`2026-12-12`): the day the game was played.
