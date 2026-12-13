@@ -3,7 +3,34 @@
 A free site on GitHub Pages. Every player gets a page with all their YouTube
 highlights, sorted by game.
 
-How it works:
+**Site:** <https://jcambi.github.io/ballislove/>
+**Title check** (videos the site can't read): <https://jcambi.github.io/ballislove/#check>
+**Update now:** [Actions → Update videos → Run workflow](https://github.com/jcambi/ballislove/actions/workflows/update-videos.yml)
+
+## Video title format
+
+```
+Player clip:  2026-12-12 - Player - Game 1 - Jojo
+Whole game:   2026-12-12 - All - Game 1
+```
+
+- Date = the day the game was played (year-month-day).
+- Game # = the game's order that day.
+- One player per "Player" clip. Spaces around every dash.
+
+For "All" videos, list everyone who played in the description:
+
+```
+players:
+* Jojo
+* LJ
+```
+
+Videos must be **Unlisted** and in the highlights playlist. Full details in
+[Day to day: uploading a video](#day-to-day-uploading-a-video) and
+[UPLOADING.md](UPLOADING.md).
+
+## How it works
 
 1. Videos go in one unlisted YouTube playlist, titled in a set format.
 2. A GitHub Action ("Update videos") runs every 15 minutes, or when you click
