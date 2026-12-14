@@ -349,14 +349,13 @@ const views = {
       const list = roster.filter(p => p.name.toLowerCase().includes(q.toLowerCase()));
       document.getElementById('roster').innerHTML = list.length ? list.map(p => {
         const n = p.dayReels.length + p.clips.length + new Set(p.moments.map(x => x.src)).size;
-        // Card picture: the player's own newest video (Day highlights before
-        // Player highlights on the same day, later games first). Only if they
-        // have none, fall back to the newest "All" video they're listed in.
-        const newest = list => list.sort((a, b) => b.date.localeCompare(a.date) || a.rank - b.rank || b.num - a.num)[0]?.v;
-        const latest = newest([
+        // Latest video: newest day first; on that day a day reel, then the
+        // player's own clip, then a game reel; later games first.
+        const latest = [
           ...p.dayReels.map(v => ({v, date: v.date, rank: 0, num: 0})),
           ...p.clips.map(v => ({v, date: v.g.date, rank: 1, num: v.g.num})),
-        ]) || newest(p.moments.map(v => ({v, date: v.g.date, rank: 0, num: v.g.num})));
+          ...p.moments.map(v => ({v, date: v.g.date, rank: 2, num: v.g.num})),
+        ].sort((a, b) => b.date.localeCompare(a.date) || a.rank - b.rank || b.num - a.num)[0]?.v;
         return `<a class="player" href="#p-${p.key}">
           <span class="pic">${latest ? `<img src="https://i.ytimg.com/vi/${esc(latest.id)}/mqdefault.jpg" alt="" loading="lazy">` : ''}</span>
           <span class="info"><b>${esc(p.name)}</b><span>${plural(n, 'highlight')}</span></span>
