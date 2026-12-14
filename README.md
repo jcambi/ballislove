@@ -23,8 +23,8 @@ For "All" videos, list everyone who played in the description:
 
 ```
 players:
-* Jojo
-* LJ
+- Jojo
+- LJ
 ```
 
 Videos must be **Unlisted** and in the highlights playlist. Full details in
