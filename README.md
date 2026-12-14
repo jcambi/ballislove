@@ -83,11 +83,11 @@ The site shows it the next time someone opens it.
 ```
 players:
 
-* Jojo
-* LJ
+- Jojo
+- LJ
 ```
 
-Every listed player gets the video on their page. `- Jojo` bullets or
+Every listed player gets the video on their page. `* Jojo` bullets or
 `players: Jojo, LJ` on one line also work. Players with their own clip from
 that game get it too, even if they aren't listed.
 

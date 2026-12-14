@@ -28,8 +28,8 @@
    ```
    players:
 
-   * Jojo
-   * LJ
+   - Jojo
+   - LJ
    ```
 
    Optional: add the time of someone's big play and their page jumps
