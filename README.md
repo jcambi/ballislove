@@ -1,7 +1,7 @@
 # Ball Is Love — highlights hub
 
 A free site on GitHub Pages. Every player gets a page with all their YouTube
-highlights, sorted by game.
+highlights, sorted by day and game.
 
 **Site:** <https://jcambi.github.io/ballislove/>
 **Title check** (videos the site can't read): <https://jcambi.github.io/ballislove/#check>
@@ -10,14 +10,15 @@ highlights, sorted by game.
 ## Video title format
 
 ```
-Player clip:      2026-12-12 - Player - Game 1 - Jojo
-Player day reel:  2026-12-12 - Player - Day - Jojo
-Whole game:       2026-12-12 - All - Game 1
+Whole game:              2026-12-12 - All - Game 1
+One player, whole day:   2026-12-12 - Player - Day - Jojo
 ```
 
 - Date = the day the game was played (year-month-day).
 - Game # = the game's order that day.
-- One player per "Player" clip. Spaces around every dash.
+- One player per "Player - Day" video. Spaces around every dash.
+- Per-game videos of one player (`Player - Game 1 - Jojo`) aren't supported:
+  they show up in Title check instead of on the site.
 
 For "All" videos, list everyone who played in the description:
 
@@ -64,9 +65,8 @@ Videos must be **Unlisted** and in the highlights playlist. Full details in
 
    | Kind of video | Title |
    |---|---|
-   | One player's highlight | `2026-12-12 - Player - Game 1 - Jojo` |
-   | One player, every game that day | `2026-12-12 - Player - Day - Jojo` |
    | Whole-game highlights | `2026-12-12 - All - Game 1` |
+   | One player, every game that day | `2026-12-12 - Player - Day - Jojo` |
 
    - Dates are year-month-day: `2026-12-12` (the day the game was played).
    - Separate the parts with a dash that has spaces around it (` - `).
@@ -89,8 +89,8 @@ players:
 ```
 
 Every listed player gets the video on their page. `* Jojo` bullets or
-`players: Jojo, LJ` on one line also work. Players with their own clip from
-that game get it too, even if they aren't listed.
+`players: Jojo, LJ` on one line also work. Without a list, the video only
+shows on its game page.
 
 Optional: lines with a time first send that player to their moment, and show
 as jump buttons on the game page. Anything after ` - ` is a note.

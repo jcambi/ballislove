@@ -13,14 +13,15 @@
 
    | Video | Title |
    |---|---|
-   | One player's highlights | `2026-12-12 - Player - Game 1 - Jojo` |
-   | One player, every game that day | `2026-12-12 - Player - Day - Jojo` |
    | Highlights of the whole game | `2026-12-12 - All - Game 1` |
+   | One player, every game that day | `2026-12-12 - Player - Day - Jojo` |
 
    - Date is year-month-day (`2026-12-12`): the day the game was played.
    - Game number is the game's order that day: Game 1, Game 2, Game 3…
    - Put a space on both sides of each dash: ` - `
-   - One player per "Player" video.
+   - One player per "Player - Day" video. No per-game videos of one player.
+   - Optional on Day videos: timestamps in the description (`0:10 Game 1`)
+     show as jump buttons.
    - Use the same spelling of each name every time (see the name list below).
 
 3. **For "All" videos only**, list everyone who played in the **description**:
