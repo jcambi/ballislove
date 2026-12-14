@@ -315,8 +315,8 @@ const momentCard = v => `
   </article>`;
 
 const dayCard = v => `
-  <article class="clip full">${thumb(v.id, 0, 'Day reel', 'Day reel')}
-    <div class="meta"><b>Day reel</b><span>Every game on ${fmtDate(v.date)}</span>${ytLink(v.id)}</div>
+  <article class="clip full">${thumb(v.id, 0, 'Day highlights', 'Day highlights')}
+    <div class="meta"><b>Day highlights</b><span>Every game on ${fmtDate(v.date)}</span>${ytLink(v.id)}</div>
   </article>`;
 
 const reelCard = v => {
@@ -381,7 +381,7 @@ const views = {
     app.innerHTML = `
       <h1>${esc(p.name)}</h1>
       <div class="stats">
-        ${p.dayReels.length ? `<div>${p.dayReels.length}<small>day reels</small></div>` : ''}
+        ${p.dayReels.length ? `<div>${p.dayReels.length}<small>day highlights</small></div>` : ''}
         <div>${p.clips.length}<small>player highlights</small></div>
         <div>${reelCount}<small>game highlights</small></div>
         <div>${gameCount}<small>games</small></div>
@@ -407,7 +407,7 @@ const views = {
         const reels = days[d]?.reels || [];
         return `
         <h2>${fmtDate(d)}</h2>
-        ${reels.length ? `<div class="dayline"><span>Day reels:</span><div class="chips">${reels.map(v =>
+        ${reels.length ? `<div class="dayline"><span>Day highlights:</span><div class="chips">${reels.map(v =>
           `<a class="chip" href="#p-${v.p.key}">${esc(v.p.name)}</a>`).join('')}</div></div>` : ''}
         <div class="games">${list.map(g => `
           <a class="game" href="#g-${g.id}">
@@ -424,7 +424,7 @@ const views = {
     app.innerHTML = `
       <h1>${gameLabel(g)}</h1>
       <p class="sub">${fmtDate(g.date)}</p>
-      ${days[g.date]?.reels.length ? `<div class="dayline"><span>Day reels from this day:</span><div class="chips">${days[g.date].reels.map(v =>
+      ${days[g.date]?.reels.length ? `<div class="dayline"><span>Day highlights from this day:</span><div class="chips">${days[g.date].reels.map(v =>
         `<a class="chip" href="#p-${v.p.key}">${esc(v.p.name)}</a>`).join('')}</div></div>` : ''}
       ${g.reels.length ? `<div class="clips">${g.reels.map(reelCard).join('')}</div>` : ''}
       ${clips.length ? `<h2>Player highlights</h2><div class="clips">${clips.map(v =>
