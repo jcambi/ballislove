@@ -159,6 +159,13 @@ const parseTitle = title => {
   return {date, num: g ? +g[1] : null, day, all: kind === 'all', name: parts[3]};
 };
 
+// Timestamps in a Day highlights description, e.g. "0:10 Game 1 · 2026-12-12"
+// → [{t (seconds), label}]. A trailing date is dropped from the label.
+const chapters = desc => (desc || '').split('\n')
+  .map(l => (l.match(BULLET)?.[1] ?? l).match(MARK)).filter(Boolean)
+  .map(m => ({t: toSec(m[1]), label: m[2].replace(/\s*[·|,\-–—]?\s*\d{4}-\d{2}-\d{2}$/, '') || fmtTime(toSec(m[1]))}))
+  .sort((a, b) => a.t - b.t);
+
 // Names in an "All" description → [{name, t (seconds or null), note}]
 const parseDesc = desc => {
   const out = [];
@@ -293,7 +300,7 @@ const build = items => {
     const t = parseTitle(title);
     if (t.why) { skipped.push({title, why: t.why}); continue; }
     if (t.day) {   // a player's reel covering every game that day
-      const v = {id, date: t.date, title, day: true, p: player(t.name)};
+      const v = {id, date: t.date, title, day: true, p: player(t.name), chapters: chapters(it.description)};
       v.p.dayReels.push(v);
       (days[t.date] ??= {date: t.date, reels: []}).reels.push(v);
       continue;
@@ -346,7 +353,10 @@ const momentCard = v => `
 
 const dayCard = v => `
   <article class="clip full">${thumb(v.id, 0, 'Day highlights', 'Day highlights')}
-    <div class="meta"><b>Day highlights</b><span>Every game on ${fmtDate(v.date)}</span>${ytLink(v.id)}</div>
+    <div class="meta"><b>Day highlights</b><span>Every game on ${fmtDate(v.date)}</span>
+      ${v.chapters.length ? `<span>Jump to:</span><div class="chips">${v.chapters.map(c =>
+        `<button class="chip" data-start="${c.t}"><i>${fmtTime(c.t)}</i>${esc(c.label)}</button>`).join('')}</div>` : ''}
+      ${ytLink(v.id)}</div>
   </article>`;
 
 const reelCard = v => {
