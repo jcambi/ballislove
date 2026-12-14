@@ -51,6 +51,7 @@ Videos must be **Unlisted** and in the highlights playlist. Full details in
 | `videos.enc.json` | The encrypted video list, written by the Action (don't edit) |
 | `sample-videos.json` | Sample videos, shown only before `videos.enc.json` exists |
 | `scripts/fetch-videos.mjs` | Reads the playlist (used by the Action) |
+| `scripts/seal-token.mjs` | Encrypts the update button's token with the update key (used by the Action) |
 | `.github/workflows/update-videos.yml` | The Action: timer, manual run, publish |
 | `UPLOADING.md` | Instructions for whoever uploads videos |
 
@@ -145,7 +146,8 @@ After about a minute the site is live at `https://<your-username>.github.io/<rep
 
 - **New videos** appear within about 5–10 minutes. To show them
   right away:
-  **Actions → Update videos → Run workflow** (about 1–2 minutes).
+  **Actions → Update videos → Run workflow**, or the site's **Update videos**
+  page (footer link; needs the update key). About 1–2 minutes either way.
 - **If the timer stops:** GitHub pauses scheduled Actions after 60 days with no
   repository activity, and emails you first. The Action saves `videos.enc.json`
   whenever the playlist changes, which should count as activity. If it does
@@ -163,6 +165,46 @@ After about a minute the site is live at `https://<your-username>.github.io/<rep
   their next visit.
 - Anyone who has the passcode can share it, and anyone who can watch a video
   can copy its link: unlisted videos play for anyone with the link.
+
+## Update button
+
+The site's **Update videos** page (footer link) starts the Action right away.
+It only works for people who know the **update key**, a second secret that's
+separate from the team passcode, so viewers can't start updates.
+
+How it works: the Action encrypts a GitHub token with the update key and
+publishes it as `update.enc.json` (never committed). The page decrypts it in
+the browser with the key someone types, then asks GitHub to start the Action.
+Without the key, the file is useless.
+
+**Set it up once:**
+
+1. **Make the token.** GitHub → your profile picture → **Settings → Developer
+   settings → Personal access tokens → Fine-grained tokens → Generate new
+   token**.
+   - Name: `ballislove-update`. Expiration: up to 1 year (set a reminder).
+   - Repository access: **Only select repositories → ballislove**.
+   - Permissions → Repository permissions → **Actions: Read and write**.
+     Nothing else.
+   - Generate it and copy it.
+2. **Add two secrets** in the repository (**Settings → Secrets and variables
+   → Actions → New repository secret**):
+   - `DISPATCH_TOKEN`: the token from step 1.
+   - `UPDATE_KEY`: the key uploaders will type, at least 8 characters and
+     different from `SITE_PASSCODE`.
+3. **Run workflow** once to publish the button's file.
+
+Give the update key only to the people who upload. They enter it once per
+device ("Remember on this device"); **Forget the update key** on that page,
+or **Lock this device**, removes it.
+
+- **To change the key** (e.g. someone shouldn't have it anymore): update
+  `UPDATE_KEY`, then **Run workflow**.
+- **When the token expires** the page says so: make a new one (step 1),
+  replace `DISPATCH_TOKEN`, then **Run workflow**.
+- Worst case if the key leaks: someone can start extra runs (free for a
+  public repository, and each costs 1 unit of the 10,000 daily YouTube quota)
+  or cancel runs. They can't see secrets or change code. Change the key.
 
 ## Previewing on your computer
 

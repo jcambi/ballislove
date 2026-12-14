@@ -4,7 +4,8 @@ name: Update videos
 #  - every 5 minutes, every day (GitHub's minimum; runs can start a few
 #    minutes late, or be skipped, when GitHub is busy)
 #  - whenever site files change on main
-#  - on demand: Actions tab → "Update videos" → Run workflow
+#  - on demand: Actions tab → "Update videos" → Run workflow, or the site's
+#    "Update videos" page (needs the update key; see README)
 #  - from an outside timer (cron-job.org) as a backup for GitHub's own
 #    schedule, which can be slow or skip runs; it sends timer=true
 on:
@@ -67,6 +68,16 @@ jobs:
         run: |
           mkdir -p _site
           cp index.html data.js videos.enc.json _site/
+
+      # The site's "Update videos" page: a token that can only start this
+      # Action, encrypted with the update key. Skipped if the secrets aren't set.
+      - name: Seal the update token
+        if: steps.changed.outputs.videos == 'true' || (github.event_name != 'schedule' && inputs.timer != true)
+        env:
+          DISPATCH_TOKEN: ${{ secrets.DISPATCH_TOKEN }}
+          UPDATE_KEY: ${{ secrets.UPDATE_KEY }}
+          SITE_PASSCODE: ${{ secrets.SITE_PASSCODE }}
+        run: node scripts/seal-token.mjs _site/update.enc.json
 
       - if: steps.changed.outputs.videos == 'true' || (github.event_name != 'schedule' && inputs.timer != true)
         uses: actions/configure-pages@v5

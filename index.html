@@ -106,7 +106,7 @@ footer a{text-decoration:underline}
 </header>
 <div class="demo" id="demo" hidden><div class="wrap">Showing sample videos. Your own appear once the “Update videos” GitHub Action has run.</div></div>
 <main class="wrap" id="app"><p class="empty">Loading highlights…</p></main>
-<footer class="wrap">Videos are hosted on YouTube. · <a href="#check">Title check</a><span id="locklink" hidden> · <a href="#" id="lock">Lock this device</a></span></footer>
+<footer class="wrap">Videos are hosted on YouTube. · <a href="#check">Title check</a> · <a href="#update">Update videos</a><span id="locklink" hidden> · <a href="#" id="lock">Lock this device</a></span></footer>
 
 <script src="data.js"></script>
 <script>
@@ -199,12 +199,42 @@ const store = {
 const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 
 // Same format as scripts/fetch-videos.mjs: AES-256-GCM, PBKDF2-SHA256 key.
-const decrypt = async (e, pass) => {
+const decryptJSON = async (e, pass) => {
   const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
   const key = await crypto.subtle.deriveKey({name: 'PBKDF2', salt: unb64(e.salt), iterations: e.iter, hash: 'SHA-256'},
     base, {name: 'AES-GCM', length: 256}, false, ['decrypt']);
   const plain = await crypto.subtle.decrypt({name: 'AES-GCM', iv: unb64(e.iv)}, key, unb64(e.data));
-  return JSON.parse(new TextDecoder().decode(plain)).videos || [];
+  return JSON.parse(new TextDecoder().decode(plain));
+};
+const decrypt = async (e, pass) => (await decryptJSON(e, pass)).videos || [];
+
+// The update key (separate from the team passcode) unlocks update.enc.json:
+// a GitHub token that can only start the "Update videos" Action. Written by
+// scripts/seal-token.mjs; see README "Update button".
+const UPD_KEY = 'bil-update-key';
+const updStore = {
+  get: () => { try { return localStorage.getItem(UPD_KEY); } catch { return null; } },
+  set: v => { try { localStorage.setItem(UPD_KEY, v); } catch {} },
+  clear: () => { try { localStorage.removeItem(UPD_KEY); } catch {} },
+};
+const startUpdate = async key => {
+  const r = await fetch('update.enc.json', {cache: 'no-store'});
+  if (!r.ok) return {err: 'The update button isn’t set up yet. Whoever runs the site can follow “Update button” in the README.'};
+  let cfg;
+  try { cfg = await decryptJSON(await r.json(), key); } catch { return {badKey: true, err: 'That update key didn’t work. Check it with whoever runs the site.'}; }
+  let res;
+  try {
+    res = await fetch(`https://api.github.com/repos/${cfg.repo}/actions/workflows/${cfg.workflow}/dispatches`, {
+      method: 'POST',
+      headers: {Accept: 'application/vnd.github+json', Authorization: `Bearer ${cfg.token}`,
+                'X-GitHub-Api-Version': '2022-11-28', 'Content-Type': 'application/json'},
+      body: JSON.stringify({ref: cfg.ref}),
+    });
+  } catch { return {err: 'Couldn’t reach GitHub. Check your connection and try again.'}; }
+  if (res.status === 204) return {ok: true};
+  if (res.status === 401) return {err: 'The GitHub token stopped working (it may have expired). Whoever runs the site needs to renew it.'};
+  if (res.status === 403 || res.status === 404) return {err: 'The GitHub token isn’t allowed to start the update. It needs Actions: Read and write on this repository.'};
+  return {err: `GitHub couldn’t start the update (HTTP ${res.status}). Try again in a minute.`};
 };
 
 // Shows the passcode screen until the right passcode is entered.
@@ -445,6 +475,42 @@ const views = {
         : '<p class="empty">None.</p>'}`;
   },
 
+  update() {
+    const saved = updStore.get();
+    app.innerHTML = `
+      <form class="lock" id="updform">
+        <h1>Update videos</h1>
+        <p class="sub">Checks the YouTube playlist now instead of waiting for the next automatic check.</p>
+        ${saved ? '' : `<label for="ukey">Update key</label>
+        <input class="search" id="ukey" type="password" autocomplete="off" required>
+        <label class="remember"><input type="checkbox" id="uremember" checked> Remember on this device</label>`}
+        <button class="btn" id="ubtn" type="submit">Update now</button>
+        <p class="err" id="uerr" role="alert"></p>
+        <p class="sub" id="umsg" role="status"></p>
+        ${saved ? '<p class="sub"><a href="#" id="uforget">Forget the update key on this device</a></p>' : ''}
+      </form>`;
+    const btn = document.getElementById('ubtn'), err = document.getElementById('uerr'), msg = document.getElementById('umsg');
+    document.getElementById('uforget')?.addEventListener('click', e => { e.preventDefault(); updStore.clear(); views.update(); });
+    document.getElementById('ukey')?.focus();
+    document.getElementById('updform').addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const input = document.getElementById('ukey'), key = saved || input.value;
+      btn.disabled = true; btn.textContent = 'Starting…'; err.textContent = ''; msg.textContent = '';
+      const r = await startUpdate(key);
+      if (r.ok) {
+        if (!saved && document.getElementById('uremember').checked) updStore.set(key);
+        btn.textContent = 'Started ✓';
+        msg.textContent = 'New or renamed videos show up in about 2 minutes. Reload the site then.';
+        setTimeout(() => { btn.disabled = false; btn.textContent = 'Update now'; }, 60000);
+        return;
+      }
+      if (r.badKey && saved) { updStore.clear(); views.update(); document.getElementById('uerr').textContent = r.err; return; }
+      err.textContent = r.err;
+      btn.disabled = false; btn.textContent = 'Update now';
+      input?.select();
+    });
+  },
+
   missing() {
     app.innerHTML = `<h1>Not found</h1><p class="sub"><a href="#">Back to players</a></p>`;
   }
@@ -457,10 +523,11 @@ const route = () => {
   else if (h.startsWith('g-')) views.game(h.slice(2));
   else if (h === 'games') views.games();
   else if (h === 'check') views.check();
+  else if (h === 'update') views.update();
   else views.home();
   // Highlight the section you're in: player pages count as Players,
-  // game pages as Games, Title check as neither.
-  const section = h.startsWith('g-') || h === 'games' ? 'games' : h === 'check' ? '' : 'players';
+  // game pages as Games, Title check and Update videos as neither.
+  const section = h.startsWith('g-') || h === 'games' ? 'games' : h === 'check' || h === 'update' ? '' : 'players';
   for (const [id, name] of [['nav-players', 'players'], ['nav-games', 'games']]) {
     const a = document.getElementById(id);
     if (name === section) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
@@ -496,6 +563,7 @@ window.addEventListener('hashchange', route);
 document.getElementById('lock').addEventListener('click', e => {
   e.preventDefault();
   store.clear();
+  updStore.clear();
   location.hash = '';
   location.reload();
 });
