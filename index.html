@@ -305,7 +305,7 @@ const thumb = (id, start, label, tag) => `
 const ytLink = (id, start) => `<a href="https://www.youtube.com/watch?v=${esc(id)}${start ? '&t=' + start + 's' : ''}" target="_blank" rel="noopener">Open on YouTube ↗</a>`;
 
 const clipCard = (v, label) => `
-  <article class="clip">${thumb(v.id, 0, label, '')}
+  <article class="clip">${thumb(v.id, 0, 'Player highlights', 'Player highlights')}
     <div class="meta"><b>${label}</b>${ytLink(v.id)}</div>
   </article>`;
 
@@ -382,8 +382,8 @@ const views = {
       <h1>${esc(p.name)}</h1>
       <div class="stats">
         ${p.dayReels.length ? `<div>${p.dayReels.length}<small>day reels</small></div>` : ''}
-        <div>${p.clips.length}<small>highlight clips</small></div>
-        <div>${reelCount}<small>game reels</small></div>
+        <div>${p.clips.length}<small>player highlights</small></div>
+        <div>${reelCount}<small>game highlights</small></div>
         <div>${gameCount}<small>games</small></div>
       </div>
       ${list.map(d => `
@@ -392,7 +392,7 @@ const views = {
         ${Object.values(d.games).sort((a, b) => a.g.num - b.g.num).map(x => `
           <h3><a href="#g-${x.g.id}">${gameLabel(x.g)}</a></h3>
           <div class="clips">
-            ${x.clips.map(v => clipCard(v, 'Highlight')).join('')}
+            ${x.clips.map(v => clipCard(v, 'Player highlights')).join('')}
             ${x.moments.sort((a, b) => a.start - b.start).map(v => momentCard(v)).join('')}
           </div>`).join('')}`).join('')}`;
   },
